@@ -1,0 +1,483 @@
+{\rtf1\ansi\ansicpg1252\cocoartf2639
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fswiss\fcharset0 Helvetica;}
+{\colortbl;\red255\green255\blue255;}
+{\*\expandedcolortbl;;}
+\paperw11900\paperh16840\margl1440\margr1440\vieww11520\viewh8400\viewkind0
+\pard\tx566\tx1133\tx1700\tx2267\tx2834\tx3401\tx3968\tx4535\tx5102\tx5669\tx6236\tx6803\pardirnatural\partightenfactor0
+
+\f0\fs24 \cf0 \
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');\
+\
+:root \{\
+  --bg: #101114;\
+  --panel: #191b20;\
+  --panel-hover: #23262d;\
+  --border: #2b2e36;\
+  --text: #f4f4f5;\
+  --muted: #9296a1;\
+  --accent: #d9f36a;\
+  --danger: #ff7777;\
+\}\
+\
+* \{\
+  box-sizing: border-box;\
+\}\
+\
+body \{\
+  margin: 0;\
+  min-height: 100vh;\
+  background:\
+    radial-gradient(ellipse at 75% -10%, #292d38, transparent 42%),\
+    var(--bg);\
+  color: var(--text);\
+  font-family: 'DM Sans', sans-serif;\
+\}\
+\
+button, input, select \{\
+  font: inherit;\
+\}\
+\
+button \{\
+  cursor: pointer;\
+  transition: .2s ease;\
+\}\
+\
+button:hover \{\
+  opacity: .8;\
+\}\
+\
+[hidden] \{\
+  display: none !important;\
+\}\
+\
+/* NAVBAR */\
+\
+.navbar \{\
+  height: 78px;\
+  max-width: 1180px;\
+  margin: auto;\
+  padding: 0 30px;\
+  display: flex;\
+  justify-content: space-between;\
+  align-items: center;\
+  border-bottom: 1px solid #ffffff0d;\
+\}\
+\
+.logo \{\
+  display: flex;\
+  align-items: center;\
+  gap: 11px;\
+  font-family: Manrope, sans-serif;\
+  font-weight: 800;\
+  font-size: 19px;\
+  letter-spacing: -.7px;\
+\}\
+\
+.logo::first-letter \{\
+  color: var(--accent);\
+\}\
+\
+.logo span \{\
+  color: var(--text);\
+\}\
+\
+#accountArea \{\
+  display: flex;\
+  align-items: center;\
+  gap: 15px;\
+\}\
+\
+#userEmail \{\
+  color: var(--muted);\
+  font-size: 12px;\
+\}\
+\
+#logoutBtn \{\
+  background: transparent;\
+  color: var(--muted);\
+  border: 0;\
+\}\
+\
+/* LOGIN */\
+\
+.login-container \{\
+  min-height: calc(100vh - 120px);\
+  max-width: 1100px;\
+  margin: auto;\
+  padding: 70px 35px;\
+  display: grid;\
+  grid-template-columns: 1.2fr .8fr;\
+  align-items: center;\
+  gap: 80px;\
+\}\
+\
+.eyebrow \{\
+  color: var(--accent);\
+  font-size: 10px;\
+  font-weight: 700;\
+  letter-spacing: 2px;\
+  margin-bottom: 18px;\
+\}\
+\
+.intro h1 \{\
+  font-family: Manrope, sans-serif;\
+  font-size: clamp(42px, 6vw, 72px);\
+  line-height: 1.05;\
+  letter-spacing: -4px;\
+  margin: 0;\
+  font-weight: 800;\
+\}\
+\
+.intro h1 span \{\
+  color: #858995;\
+\}\
+\
+.intro > p:last-child \{\
+  max-width: 420px;\
+  color: var(--muted);\
+  line-height: 1.8;\
+  margin-top: 24px;\
+\}\
+\
+.login-card \{\
+  background: var(--panel);\
+  border: 1px solid var(--border);\
+  border-radius: 22px;\
+  padding: 35px;\
+  box-shadow: 0 25px 80px #0005;\
+\}\
+\
+.login-card h2 \{\
+  font-family: Manrope, sans-serif;\
+  font-size: 24px;\
+  margin: 0 0 8px;\
+\}\
+\
+.login-card p \{\
+  color: var(--muted);\
+  font-size: 13px;\
+\}\
+\
+.login-card label \{\
+  display: block;\
+  font-size: 12px;\
+  margin: 22px 0 8px;\
+\}\
+\
+.login-card input \{\
+  width: 100%;\
+  padding: 14px;\
+  border: 1px solid var(--border);\
+  border-radius: 10px;\
+  background: #111216;\
+  color: white;\
+  outline: none;\
+\}\
+\
+.login-card input:focus \{\
+  border-color: var(--accent);\
+\}\
+\
+/* BUTTONS */\
+\
+.primary-btn \{\
+  display: inline-flex;\
+  justify-content: center;\
+  align-items: center;\
+  background: var(--accent);\
+  color: #171a0a;\
+  padding: 14px 19px;\
+  border: 0;\
+  border-radius: 10px;\
+  font-size: 12px;\
+  font-weight: 700;\
+  text-decoration: none;\
+\}\
+\
+.login-card .primary-btn \{\
+  width: 100%;\
+  margin-top: 25px;\
+\}\
+\
+.upload-label \{\
+  cursor: pointer;\
+\}\
+\
+#authMessage \{\
+  min-height: 15px;\
+  color: var(--danger);\
+\}\
+\
+/* GALLERY */\
+\
+#galleryView \{\
+  max-width: 1180px;\
+  margin: auto;\
+  padding: 55px 30px 80px;\
+\}\
+\
+.gallery-header \{\
+  display: flex;\
+  align-items: end;\
+  justify-content: space-between;\
+  gap: 20px;\
+\}\
+\
+.gallery-header h1 \{\
+  font-family: Manrope, sans-serif;\
+  font-size: 43px;\
+  letter-spacing: -2px;\
+  margin: 0;\
+\}\
+\
+.gallery-header p \{\
+  color: var(--muted);\
+  font-size: 13px;\
+\}\
+\
+.toolbar \{\
+  display: flex;\
+  justify-content: space-between;\
+  align-items: center;\
+  gap: 15px;\
+  margin: 38px 0 25px;\
+  padding-bottom: 16px;\
+  border-bottom: 1px solid var(--border);\
+\}\
+\
+.tabs \{\
+  display: flex;\
+  gap: 5px;\
+\}\
+\
+.tab \{\
+  padding: 11px 15px;\
+  background: transparent;\
+  border: 0;\
+  border-radius: 9px;\
+  color: var(--muted);\
+  font-size: 12px;\
+\}\
+\
+.tab.active \{\
+  background: var(--panel-hover);\
+  color: white;\
+\}\
+\
+.album-tools \{\
+  display: flex;\
+  gap: 8px;\
+\}\
+\
+.album-tools select,\
+.album-tools button \{\
+  background: var(--panel);\
+  color: var(--text);\
+  border: 1px solid var(--border);\
+  padding: 11px 13px;\
+  border-radius: 9px;\
+  font-size: 12px;\
+\}\
+\
+/* PHOTO GRID */\
+\
+.photo-grid \{\
+  display: grid;\
+  grid-template-columns: repeat(4, minmax(0, 1fr));\
+  gap: 14px;\
+\}\
+\
+.photo-card \{\
+  position: relative;\
+  overflow: hidden;\
+  aspect-ratio: 1;\
+  border-radius: 13px;\
+  background: var(--panel);\
+  border: 1px solid #ffffff0a;\
+\}\
+\
+.photo-card img \{\
+  display: block;\
+  width: 100%;\
+  height: 100%;\
+  object-fit: cover;\
+  cursor: pointer;\
+  transition: transform .3s;\
+\}\
+\
+.photo-card:hover img \{\
+  transform: scale(1.05);\
+\}\
+\
+.favorite \{\
+  position: absolute;\
+  top: 10px;\
+  right: 10px;\
+  width: 35px;\
+  height: 35px;\
+  border: 0;\
+  border-radius: 50%;\
+  background: #111b;\
+  color: white;\
+  font-size: 19px;\
+\}\
+\
+.favorite:hover \{\
+  color: var(--accent);\
+\}\
+\
+/* EMPTY STATE */\
+\
+#emptyState \{\
+  text-align: center;\
+  padding: 75px 20px;\
+  border: 1px dashed var(--border);\
+  border-radius: 18px;\
+\}\
+\
+#emptyState h2 \{\
+  font-family: Manrope, sans-serif;\
+\}\
+\
+#emptyState p \{\
+  color: var(--muted);\
+  font-size: 13px;\
+\}\
+\
+/* DIALOG */\
+\
+dialog \{\
+  width: min(420px, calc(100% - 30px));\
+  border: 1px solid var(--border);\
+  border-radius: 18px;\
+  background: var(--panel);\
+  color: white;\
+  padding: 25px;\
+\}\
+\
+dialog::backdrop \{\
+  background: #000c;\
+  backdrop-filter: blur(5px);\
+\}\
+\
+#photoDialog \{\
+  width: 100%;\
+  max-width: none;\
+  height: 100%;\
+  max-height: none;\
+  border: 0;\
+  border-radius: 0;\
+  background: #090a0d;\
+  padding: 55px 20px 20px;\
+  text-align: center;\
+\}\
+\
+#photoPreview \{\
+  max-width: 100%;\
+  max-height: calc(100vh - 140px);\
+  object-fit: contain;\
+\}\
+\
+#closePhotoBtn \{\
+  position: absolute;\
+  top: 20px;\
+  right: 25px;\
+  border: 0;\
+  border-radius: 50%;\
+  background: #25262b;\
+  color: white;\
+  width: 40px;\
+  height: 40px;\
+  font-size: 24px;\
+\}\
+\
+.photo-actions \{\
+  display: flex;\
+  align-items: center;\
+  justify-content: space-between;\
+  gap: 15px;\
+  margin: 15px auto;\
+  max-width: 850px;\
+  font-size: 12px;\
+\}\
+\
+#deletePhotoBtn \{\
+  background: #482326;\
+  color: #ffaaaa;\
+  border: 0;\
+  padding: 11px 15px;\
+  border-radius: 9px;\
+\}\
+\
+/* UPLOAD STATUS */\
+\
+#uploadStatus \{\
+  color: var(--accent);\
+  font-size: 12px;\
+  margin-bottom: 18px;\
+\}\
+\
+/* MOBILE */\
+\
+@media (max-width: 760px) \{\
+\
+  .navbar \{\
+    height: 68px;\
+    padding: 0 18px;\
+  \}\
+\
+  .login-container \{\
+    display: flex;\
+    flex-direction: column;\
+    align-items: stretch;\
+    gap: 35px;\
+    padding: 50px 20px;\
+  \}\
+\
+  .intro h1 \{\
+    font-size: 48px;\
+  \}\
+\
+  .login-card \{\
+    padding: 25px;\
+  \}\
+\
+  #galleryView \{\
+    padding: 35px 17px 60px;\
+  \}\
+\
+  .gallery-header \{\
+    align-items: stretch;\
+    flex-direction: column;\
+  \}\
+\
+  .gallery-header h1 \{\
+    font-size: 34px;\
+  \}\
+\
+  .upload-label \{\
+    width: 100%;\
+  \}\
+\
+  .toolbar \{\
+    align-items: stretch;\
+    flex-direction: column;\
+    margin: 25px 0;\
+  \}\
+\
+  .album-tools select \{\
+    flex: 1;\
+    min-width: 0;\
+  \}\
+\
+  .photo-grid \{\
+    grid-template-columns: repeat(2, minmax(0, 1fr));\
+    gap: 8px;\
+  \}\
+\
+  .photo-card \{\
+    border-radius: 9px;\
+  \}\
+\
+\}\
+}

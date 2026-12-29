@@ -1,0 +1,464 @@
+\rtf1\ansi\ansicpg1252\cocoartf2639
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fswiss\fcharset0 Helvetica;\f1\fnil\fcharset0 LucidaGrande;\f2\fnil\fcharset128 HiraginoSans-W3;
+}
+{\colortbl;\red255\green255\blue255;}
+{\*\expandedcolortbl;;}
+\paperw11900\paperh16840\margl1440\margr1440\vieww11520\viewh8400\viewkind0
+\pard\tx566\tx1133\tx1700\tx2267\tx2834\tx3401\tx3968\tx4535\tx5102\tx5669\tx6236\tx6803\pardirnatural\partightenfactor0
+
+\f0\fs24 \cf0 \
+<!DOCTYPE html>\
+<html lang="it">\
+<head>\
+  <meta charset="UTF-8">\
+  <meta name="viewport" content="width=device-width, initial-scale=1">\
+  <meta name="theme-color" content="#101114">\
+  <title>MyGallery</title>\
+\
+  <link rel="stylesheet" href="style.css">\
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>\
+</head>\
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#101114">
+\
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js")
+      .catch(error => console.error("Service Worker:", error));
+  });
+}
+</script>
+<body>\
+\
+  <header class="navbar">\
+    <div class="logo">M<span>yGallery</span></div>\
+    <div id="accountArea" hidden>\
+      <span id="userEmail"></span>\
+      <button id="logoutBtn">Esci</button>\
+    </div>\
+  </header>\
+\
+  <!-- LOGIN -->\
+  <main id="authView" class="login-container">\
+\
+    <section class="intro">\
+      <p class="eyebrow">IL TUO ARCHIVIO PERSONALE</p>\
+      <h1>Le tue foto.<br><span>Il tuo spazio.</span></h1>\
+      <p>Un archivio fotografico privato, sempre accessibile.</p>\
+    </section>\
+\
+    <form id="loginForm" class="login-card">\
+      <h2>Benvenuto</h2>\
+      <p>Accedi al tuo archivio personale.</p>\
+\
+      <label>Email</label>\
+      <input id="email" type="email" placeholder="La tua email" required>\
+\
+      <label>Password</label>\
+      <input id="password" type="password" placeholder="La tua password" required>\
+\
+      <button type="submit" class="primary-btn">Accedi 
+\f1 \uc0\u8594 
+\f0 </button>\
+\
+      <p id="authMessage"></p>\
+    </form>\
+\
+  </main>\
+\
+  <!-- GALLERIA -->\
+  <main id="galleryView" hidden>\
+\
+    <section class="gallery-header">\
+      <div>\
+        <p class="eyebrow">IL TUO ARCHIVIO</p>\
+        <h1>La tua galleria</h1>\
+        <p id="photoCount">Le tue fotografie.</p>\
+      </div>\
+\
+      <label for="photoInput" class="primary-btn upload-label">\
+        + Aggiungi foto\
+      </label>\
+\
+      <input\
+        id="photoInput"\
+        type="file"\
+        accept="image/*"\
+        multiple\
+        hidden\
+      >\
+    </section>\
+\
+    <section class="toolbar">\
+\
+      <div class="tabs">\
+        <button class="tab active" data-filter="all">Tutte</button>\
+        <button class="tab" data-filter="favorites">
+\f2 \uc0\u9825 
+\f0  Preferiti</button>\
+      </div>\
+\
+      <div class="album-tools">\
+        <select id="albumFilter">\
+          <option value="">Tutti gli album</option>\
+        </select>\
+\
+        <button id="newAlbumBtn">+ Album</button>\
+      </div>\
+\
+    </section>\
+\
+    <p id="uploadStatus"></p>\
+\
+    <section id="emptyState" hidden>\
+      <h2>La tua galleria inizia qui</h2>\
+      <p>Carica la tua prima fotografia.</p>\
+    </section>\
+\
+    <section id="photoGrid" class="photo-grid"></section>\
+\
+  </main>\
+\
+  <!-- FINESTRA FOTO -->\
+  <dialog id="photoDialog">\
+    <button id="closePhotoBtn">\'d7</button>\
+    <img id="photoPreview" alt="Fotografia">\
+    <div class="photo-actions">\
+      <span id="photoFilename"></span>\
+      <button id="deletePhotoBtn">Elimina</button>\
+    </div>\
+  </dialog>\
+\
+  <!-- NUOVO ALBUM -->\
+  <dialog id="albumDialog">\
+    <form id="albumForm">\
+      <h2>Nuovo album</h2>\
+      <input\
+        id="albumName"\
+        type="text"\
+        placeholder="Nome album"\
+        maxlength="60"\
+        required\
+      >\
+      <button type="submit" class="primary-btn">Crea album</button>\
+      <button type="button" id="cancelAlbumBtn">Annulla</button>\
+    </form>\
+  </dialog>\
+\
+  <script>\
+    // CONFIGURAZIONE SUPABASE\
+    const SUPABASE_URL =\
+      "https://qcvjfaqgyyrdvshvzdgy.supabase.co";\
+\
+    const SUPABASE_KEY =\
+      "sb_publishable_NiwpXmBjNFCMtJ86HAGxxA_HGLYD3x8";\
+\
+    const BUCKET = "photos";\
+\
+    const db = window.supabase.createClient(\
+      SUPABASE_URL,\
+      SUPABASE_KEY\
+    );\
+\
+    let currentUser = null;\
+    let photos = [];\
+    let albums = [];\
+    let activeFilter = "all";\
+    let selectedPhoto = null;\
+\
+    const $ = id => document.getElementById(id);\
+\
+    // LOGIN\
+    $("loginForm").addEventListener("submit", async e => \{\
+      e.preventDefault();\
+\
+      $("authMessage").textContent = "Accesso in corso...";\
+\
+      const \{ data, error \} = await db.auth.signInWithPassword(\{\
+        email: $("email").value.trim(),\
+        password: $("password").value\
+      \});\
+\
+      if (error) \{\
+        $("authMessage").textContent =\
+          "Email o password non corretti.";\
+        return;\
+      \}\
+\
+      showGallery(data.user);\
+    \});\
+\
+    function showGallery(user) \{\
+      currentUser = user;\
+\
+      $("authView").hidden = true;\
+      $("galleryView").hidden = false;\
+      $("accountArea").hidden = false;\
+      $("userEmail").textContent = user.email;\
+\
+      loadGallery();\
+    \}\
+\
+    $("logoutBtn").onclick = async () => \{\
+      await db.auth.signOut();\
+      currentUser = null;\
+      $("galleryView").hidden = true;\
+      $("accountArea").hidden = true;\
+      $("authView").hidden = false;\
+    \};\
+\
+    // CONTROLLO SESSIONE\
+    async function checkSession() \{\
+      const \{ data \} = await db.auth.getSession();\
+\
+      if (data.session) \{\
+        showGallery(data.session.user);\
+      \}\
+    \}\
+\
+    // CARICAMENTO GALLERIA\
+    async function loadGallery() \{\
+      const [p, a] = await Promise.all([\
+        db.from("photos")\
+          .select("*")\
+          .order("created_at", \{ ascending: false \}),\
+\
+        db.from("albums")\
+          .select("*")\
+          .order("created_at", \{ ascending: false \})\
+      ]);\
+\
+      if (p.error || a.error) \{\
+        alert("Errore nel caricamento della galleria.");\
+        console.error(p.error, a.error);\
+        return;\
+      \}\
+\
+      photos = p.data || [];\
+      albums = a.data || [];\
+\
+      renderAlbums();\
+      renderPhotos();\
+    \}\
+\
+    // ALBUM\
+    function renderAlbums() \{\
+      const select = $("albumFilter");\
+\
+      select.innerHTML =\
+        '<option value="">Tutti gli album</option>';\
+\
+      albums.forEach(album => \{\
+        const option = document.createElement("option");\
+        option.value = album.id;\
+        option.textContent = album.name;\
+        select.appendChild(option);\
+      \});\
+    \}\
+\
+    $("newAlbumBtn").onclick = () => \{\
+      $("albumDialog").showModal();\
+    \};\
+\
+    $("cancelAlbumBtn").onclick = () => \{\
+      $("albumDialog").close();\
+    \};\
+\
+    $("albumForm").onsubmit = async e => \{\
+      e.preventDefault();\
+\
+      const name = $("albumName").value.trim();\
+\
+      if (!name) return;\
+\
+      const \{ error \} = await db.from("albums").insert(\{\
+        user_id: currentUser.id,\
+        name\
+      \});\
+\
+      if (error) \{\
+        alert("Impossibile creare l'album.");\
+        return;\
+      \}\
+\
+      $("albumName").value = "";\
+      $("albumDialog").close();\
+\
+      await loadGallery();\
+    \};\
+\
+    // VISUALIZZAZIONE FOTO\
+    async function renderPhotos() \{\
+      const grid = $("photoGrid");\
+      grid.innerHTML = "";\
+\
+      let filtered = photos.filter(photo =>\
+        activeFilter === "all" || photo.is_favorite\
+      );\
+\
+      const albumId = $("albumFilter").value;\
+\
+      if (albumId) \{\
+        filtered = filtered.filter(\
+          photo => photo.album_id === albumId\
+        );\
+      \}\
+\
+      $("photoCount").textContent =\
+        filtered.length + " fotografie";\
+\
+      $("emptyState").hidden = filtered.length !== 0;\
+\
+      for (const photo of filtered) \{\
+        const \{ data, error \} = await db.storage\
+          .from(BUCKET)\
+          .createSignedUrl(photo.storage_path, 3600);\
+\
+        if (error) continue;\
+\
+        const card = document.createElement("article");\
+        card.className = "photo-card";\
+\
+        const img = document.createElement("img");\
+        img.src = data.signedUrl;\
+        img.alt = photo.filename;\
+\
+        const favorite = document.createElement("button");\
+        favorite.className = "favorite";\
+        favorite.textContent =\
+          photo.is_favorite ? "
+\f2 \uc0\u9829 
+\f0 " : "
+\f2 \uc0\u9825 
+\f0 ";\
+\
+        favorite.onclick = async () => \{\
+          const \{ error \} = await db.from("photos")\
+            .update(\{ is_favorite: !photo.is_favorite \})\
+            .eq("id", photo.id);\
+\
+          if (!error) \{\
+            photo.is_favorite = !photo.is_favorite;\
+            renderPhotos();\
+          \}\
+        \};\
+\
+        img.onclick = () => \{\
+          selectedPhoto = photo;\
+          $("photoPreview").src = data.signedUrl;\
+          $("photoFilename").textContent = photo.filename;\
+          $("photoDialog").showModal();\
+        \};\
+\
+        card.append(img, favorite);\
+        grid.appendChild(card);\
+      \}\
+    \}\
+\
+    // CARICAMENTO FOTO\
+    $("photoInput").onchange = async e => \{\
+      const files = Array.from(e.target.files);\
+\
+      for (const file of files) \{\
+        if (!file.type.startsWith("image/")) continue;\
+\
+        $("uploadStatus").textContent =\
+          "Caricamento: " + file.name;\
+\
+        const safeName = file.name.replace(\
+          /[^a-zA-Z0-9._-]/g, "_"\
+        );\
+\
+        const path =\
+          currentUser.id + "/" +\
+          crypto.randomUUID() + "-" + safeName;\
+\
+        const \{ error: uploadError \} = await db.storage\
+          .from(BUCKET)\
+          .upload(path, file);\
+\
+        if (uploadError) \{\
+          console.error(uploadError);\
+          alert("Errore durante il caricamento.");\
+          continue;\
+        \}\
+\
+        const \{ error: insertError \} = await db\
+          .from("photos")\
+          .insert(\{\
+            user_id: currentUser.id,\
+            storage_path: path,\
+            filename: file.name,\
+            album_id: $("albumFilter").value || null\
+          \});\
+\
+        if (insertError) \{\
+          await db.storage.from(BUCKET).remove([path]);\
+          alert("Errore nel salvataggio dei dati.");\
+        \}\
+      \}\
+\
+      $("uploadStatus").textContent = "";\
+      $("photoInput").value = "";\
+\
+      await loadGallery();\
+    \};\
+\
+    // ELIMINAZIONE\
+    $("deletePhotoBtn").onclick = async () => \{\
+      if (!selectedPhoto) return;\
+\
+      if (!confirm("Eliminare definitivamente questa foto?")) \{\
+        return;\
+      \}\
+\
+      const \{ error \} = await db.storage\
+        .from(BUCKET)\
+        .remove([selectedPhoto.storage_path]);\
+\
+      if (error) \{\
+        alert("Errore durante l'eliminazione.");\
+        return;\
+      \}\
+\
+      const result = await db.from("photos")\
+        .delete()\
+        .eq("id", selectedPhoto.id);\
+\
+      if (result.error) \{\
+        alert("Errore nel database.");\
+        return;\
+      \}\
+\
+      $("photoDialog").close();\
+      selectedPhoto = null;\
+\
+      await loadGallery();\
+    \};\
+\
+    $("closePhotoBtn").onclick = () => \{\
+      $("photoDialog").close();\
+    \};\
+\
+    // FILTRI\
+    document.querySelectorAll(".tab").forEach(button => \{\
+      button.onclick = () => \{\
+        document.querySelectorAll(".tab").forEach(b =>\
+          b.classList.remove("active")\
+        );\
+\
+        button.classList.add("active");\
+        activeFilter = button.dataset.filter;\
+        renderPhotos();\
+      \};\
+    \});\
+\
+    $("albumFilter").onchange = renderPhotos;\
+\
+    checkSession();\
+  </script>\
+\
+</body>\
+</html>\
+}
