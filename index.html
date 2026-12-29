@@ -1,464 +1,529 @@
-\rtf1\ansi\ansicpg1252\cocoartf2639
-\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fswiss\fcharset0 Helvetica;\f1\fnil\fcharset0 LucidaGrande;\f2\fnil\fcharset128 HiraginoSans-W3;
-}
-{\colortbl;\red255\green255\blue255;}
-{\*\expandedcolortbl;;}
-\paperw11900\paperh16840\margl1440\margr1440\vieww11520\viewh8400\viewkind0
-\pard\tx566\tx1133\tx1700\tx2267\tx2834\tx3401\tx3968\tx4535\tx5102\tx5669\tx6236\tx6803\pardirnatural\partightenfactor0
+from pathlib import Path
+import zipfile
 
-\f0\fs24 \cf0 \
-<!DOCTYPE html>\
-<html lang="it">\
-<head>\
-  <meta charset="UTF-8">\
-  <meta name="viewport" content="width=device-width, initial-scale=1">\
-  <meta name="theme-color" content="#101114">\
-  <title>MyGallery</title>\
-\
-  <link rel="stylesheet" href="style.css">\
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>\
-</head>\
-<link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#101114">
-\
-<script>
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js")
-      .catch(error => console.error("Service Worker:", error));
-  });
+out = Path("/mnt/data/mygallery-aggiornata")
+out.mkdir(exist_ok=True)
+
+html = r'''<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111214">
+  <meta name="description" content="Il tuo archivio fotografico privato.">
+  <title>MyGallery</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="stylesheet" href="./style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="./"><span class="brand-mark">m</span><span>mygallery</span></a>
+      <div id="accountArea" class="account-area" hidden>
+        <span id="userEmail" class="user-email"></span>
+        <button id="logoutBtn" class="icon-button" type="button" title="Esci" aria-label="Esci">↗</button>
+      </div>
+    </header>
+
+    <main id="authView" class="auth-layout">
+      <section class="auth-copy">
+        <p class="eyebrow">IL TUO SPAZIO PERSONALE</p>
+        <h1>I tuoi ricordi,<br><span>al loro posto.</span></h1>
+        <p class="muted lead">Una casa privata per foto e video, accessibile dai tuoi dispositivi.</p>
+        <div class="auth-note"><span class="secure-dot"></span> Archivio privato · Accesso protetto</div>
+      </section>
+      <form id="loginForm" class="login-card">
+        <div class="card-symbol">✳</div>
+        <h2>Bentornato</h2>
+        <p class="muted">Accedi al tuo archivio personale.</p>
+        <label for="email">Email</label>
+        <input id="email" type="email" placeholder="nome@email.com" autocomplete="username" required>
+        <label for="password">Password</label>
+        <input id="password" type="password" placeholder="La tua password" autocomplete="current-password" required>
+        <button class="primary-button full" type="submit">Accedi <span>→</span></button>
+        <p id="authMessage" class="message" role="status"></p>
+      </form>
+    </main>
+
+    <main id="galleryView" class="gallery-layout" hidden>
+      <section class="welcome-row">
+        <div>
+          <p class="eyebrow">IL TUO ARCHIVIO</p>
+          <h1>I tuoi ricordi.</h1>
+          <p id="photoCount" class="muted">Foto e video, tutti in un unico posto.</p>
+        </div>
+        <label for="photoInput" class="primary-button upload-button">＋ Aggiungi <span>foto o video</span></label>
+        <input id="photoInput" type="file" accept="image/*,video/*" multiple hidden>
+      </section>
+
+      <section class="toolbar">
+        <div class="tabs" role="group" aria-label="Filtra contenuti">
+          <button class="tab active" type="button" data-filter="all">Tutti</button>
+          <button class="tab" type="button" data-filter="favorites">♡ Preferiti</button>
+        </div>
+        <div class="album-actions">
+          <select id="albumFilter" aria-label="Filtra per album"><option value="">Tutti gli album</option></select>
+          <button id="newAlbumBtn" class="soft-button" type="button">＋ Nuovo album</button>
+        </div>
+      </section>
+
+      <p id="uploadStatus" class="upload-status" role="status"></p>
+      <section id="emptyState" class="empty-state" hidden>
+        <div class="empty-icon">✳</div>
+        <h2>Qui iniziano i tuoi ricordi</h2>
+        <p class="muted">Aggiungi la prima foto o il primo video al tuo archivio.</p>
+      </section>
+      <section id="photoGrid" class="media-grid" aria-live="polite"></section>
+    </main>
+  </div>
+
+  <dialog id="photoDialog" class="viewer-dialog">
+    <button id="closePhotoBtn" class="dialog-close" type="button" aria-label="Chiudi">×</button>
+    <div id="viewerContent" class="viewer-content"></div>
+    <div class="viewer-footer">
+      <span id="photoFilename" class="viewer-filename"></span>
+      <button id="deletePhotoBtn" class="danger-button" type="button">Elimina</button>
+    </div>
+  </dialog>
+
+  <dialog id="albumDialog" class="small-dialog">
+    <form id="albumForm">
+      <button id="cancelAlbumBtn" class="dialog-close" type="button" aria-label="Chiudi">×</button>
+      <p class="eyebrow">ORGANIZZA I RICORDI</p>
+      <h2>Nuovo album</h2>
+      <label for="albumName">Nome album</label>
+      <input id="albumName" type="text" placeholder="Es. Viaggi, Famiglia…" maxlength="60" required>
+      <button type="submit" class="primary-button full">Crea album</button>
+    </form>
+  </dialog>
+
+  <script>
+    // Nel browser va inserita solo la chiave publishable/anon, mai la service_role.
+    const SUPABASE_URL = "https://qcvjfaqgyyrdvshvzdgy.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_NiwpXmBjNFCMtJ86HAGxxA_HGLYD3x8";
+    const BUCKET = "photos";
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    let currentUser = null;
+    let photos = [];
+    let albums = [];
+    let activeFilter = "all";
+    let selectedPhoto = null;
+    const $ = id => document.getElementById(id);
+
+    function isVideo(item) {
+      const name = (item.filename || item.storage_path || "").toLowerCase();
+      return /\.(mp4|webm|mov|m4v|ogv|3gp|mkv)$/i.test(name);
+    }
+
+    $("loginForm").addEventListener("submit", async event => {
+      event.preventDefault();
+      $("authMessage").textContent = "Accesso in corso…";
+      const { data, error } = await db.auth.signInWithPassword({
+        email: $("email").value.trim(),
+        password: $("password").value
+      });
+      if (error) {
+        $("authMessage").textContent = "Accesso non riuscito. Controlla email e password.";
+        return;
+      }
+      showGallery(data.user);
+    });
+
+    function showGallery(user) {
+      currentUser = user;
+      $("authView").hidden = true;
+      $("galleryView").hidden = false;
+      $("accountArea").hidden = false;
+      $("userEmail").textContent = user.email || "";
+      loadGallery();
+    }
+
+    $("logoutBtn").addEventListener("click", async () => {
+      await db.auth.signOut();
+      currentUser = null;
+      $("galleryView").hidden = true;
+      $("accountArea").hidden = true;
+      $("authView").hidden = false;
+    });
+
+    async function checkSession() {
+      const { data, error } = await db.auth.getSession();
+      if (error) console.error(error);
+      if (data.session) showGallery(data.session.user);
+    }
+
+    async function loadGallery() {
+      $("uploadStatus").textContent = "Caricamento…";
+      const [p, a] = await Promise.all([
+        db.from("photos").select("*").order("created_at", { ascending: false }),
+        db.from("albums").select("*").order("created_at", { ascending: false })
+      ]);
+      if (p.error || a.error) {
+        console.error(p.error, a.error);
+        $("uploadStatus").textContent = "Non riesco a caricare la galleria. Controlla le policy Supabase.";
+        return;
+      }
+      photos = p.data || [];
+      albums = a.data || [];
+      renderAlbums();
+      await renderPhotos();
+      $("uploadStatus").textContent = "";
+    }
+
+    function renderAlbums() {
+      const select = $("albumFilter");
+      const previous = select.value;
+      select.innerHTML = '<option value="">Tutti gli album</option>';
+      albums.forEach(album => {
+        const option = document.createElement("option");
+        option.value = album.id;
+        option.textContent = album.name;
+        select.appendChild(option);
+      });
+      select.value = previous;
+    }
+
+    $("newAlbumBtn").addEventListener("click", () => $("albumDialog").showModal());
+    $("cancelAlbumBtn").addEventListener("click", () => $("albumDialog").close());
+
+    $("albumForm").addEventListener("submit", async event => {
+      event.preventDefault();
+      const name = $("albumName").value.trim();
+      if (!name || !currentUser) return;
+      const { error } = await db.from("albums").insert({ user_id: currentUser.id, name });
+      if (error) {
+        alert("Non è stato possibile creare l'album.");
+        console.error(error);
+        return;
+      }
+      $("albumName").value = "";
+      $("albumDialog").close();
+      await loadGallery();
+    });
+
+    async function getSignedUrl(item) {
+      const { data, error } = await db.storage.from(BUCKET).createSignedUrl(item.storage_path, 3600);
+      if (error) {
+        console.error("URL file non disponibile:", error);
+        return null;
+      }
+      return data.signedUrl;
+    }
+
+    async function renderPhotos() {
+      const grid = $("photoGrid");
+      grid.innerHTML = "";
+      let filtered = photos.filter(item => activeFilter === "all" || item.is_favorite);
+      const albumId = $("albumFilter").value;
+      if (albumId) filtered = filtered.filter(item => item.album_id === albumId);
+      $("photoCount").textContent = `${filtered.length} elementi`;
+      $("emptyState").hidden = filtered.length !== 0;
+
+      for (const item of filtered) {
+        const url = await getSignedUrl(item);
+        if (!url) continue;
+        const video = isVideo(item);
+        const card = document.createElement("article");
+        card.className = "media-card";
+
+        const preview = document.createElement(video ? "video" : "img");
+        preview.className = "media-preview";
+        if (video) {
+          preview.src = url;
+          preview.muted = true;
+          preview.playsInline = true;
+          preview.preload = "metadata";
+          preview.controls = false;
+        } else {
+          preview.src = url;
+          preview.alt = item.filename || "Fotografia";
+          preview.loading = "lazy";
+        }
+
+        const open = document.createElement("button");
+        open.className = "media-open";
+        open.type = "button";
+        open.setAttribute("aria-label", "Apri " + (item.filename || "elemento"));
+        open.appendChild(preview);
+        if (video) {
+          const play = document.createElement("span");
+          play.className = "play-badge";
+          play.textContent = "▶";
+          open.appendChild(play);
+        }
+        open.addEventListener("click", () => openViewer(item, url, video));
+
+        const favorite = document.createElement("button");
+        favorite.className = "favorite-button" + (item.is_favorite ? " selected" : "");
+        favorite.type = "button";
+        favorite.textContent = item.is_favorite ? "♥" : "♡";
+        favorite.setAttribute("aria-label", item.is_favorite ? "Rimuovi dai preferiti" : "Aggiungi ai preferiti");
+        favorite.addEventListener("click", async () => {
+          const { error } = await db.from("photos").update({ is_favorite: !item.is_favorite }).eq("id", item.id);
+          if (error) { alert("Non riesco ad aggiornare i preferiti."); return; }
+          item.is_favorite = !item.is_favorite;
+          await renderPhotos();
+        });
+
+        const caption = document.createElement("div");
+        caption.className = "media-caption";
+        const name = document.createElement("span");
+        name.textContent = item.filename || (video ? "Video" : "Foto");
+        const kind = document.createElement("small");
+        kind.textContent = video ? "VIDEO" : "FOTO";
+        caption.append(name, kind);
+        card.append(open, favorite, caption);
+        grid.appendChild(card);
+      }
+    }
+
+    function openViewer(item, url, video) {
+      selectedPhoto = item;
+      const content = $("viewerContent");
+      content.innerHTML = "";
+      const media = document.createElement(video ? "video" : "img");
+      media.className = "viewer-media";
+      media.src = url;
+      if (video) {
+        media.controls = true;
+        media.autoplay = true;
+        media.playsInline = true;
+      } else {
+        media.alt = item.filename || "Fotografia";
+      }
+      content.appendChild(media);
+      $("photoFilename").textContent = item.filename || "";
+      $("photoDialog").showModal();
+    }
+
+    $("closePhotoBtn").addEventListener("click", () => $("photoDialog").close());
+
+    $("deletePhotoBtn").addEventListener("click", async () => {
+      if (!selectedPhoto || !confirm("Eliminare definitivamente questo elemento?")) return;
+      const { error: storageError } = await db.storage.from(BUCKET).remove([selectedPhoto.storage_path]);
+      if (storageError) {
+        alert("Errore durante l'eliminazione del file.");
+        console.error(storageError);
+        return;
+      }
+      const { error: rowError } = await db.from("photos").delete().eq("id", selectedPhoto.id);
+      if (rowError) {
+        alert("Il file è stato rimosso, ma non è stato possibile aggiornare il database.");
+        console.error(rowError);
+        return;
+      }
+      $("photoDialog").close();
+      selectedPhoto = null;
+      await loadGallery();
+    });
+
+    document.querySelectorAll(".tab").forEach(button => {
+      button.addEventListener("click", async () => {
+        document.querySelectorAll(".tab").forEach(tab => tab.classList.remove("active"));
+        button.classList.add("active");
+        activeFilter = button.dataset.filter;
+        await renderPhotos();
+      });
+    });
+    $("albumFilter").addEventListener("change", renderPhotos);
+
+    $("photoInput").addEventListener("change", async event => {
+      const files = Array.from(event.target.files || []);
+      if (!currentUser || !files.length) return;
+      for (const file of files) {
+        const valid = file.type.startsWith("image/") || file.type.startsWith("video/");
+        if (!valid) {
+          alert(`${file.name}: formato non supportato.`);
+          continue;
+        }
+        $("uploadStatus").textContent = `Caricamento: ${file.name}`;
+        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+        const path = `${currentUser.id}/${crypto.randomUUID()}-${safeName}`;
+        const { error: uploadError } = await db.storage.from(BUCKET).upload(path, file, {
+          contentType: file.type || undefined,
+          upsert: false
+        });
+        if (uploadError) {
+          console.error(uploadError);
+          alert(`Errore nel caricamento di ${file.name}. Controlla spazio e dimensione massima consentita su Supabase.`);
+          continue;
+        }
+        const { error: insertError } = await db.from("photos").insert({
+          user_id: currentUser.id,
+          storage_path: path,
+          filename: file.name,
+          album_id: $("albumFilter").value || null
+        });
+        if (insertError) {
+          console.error(insertError);
+          await db.storage.from(BUCKET).remove([path]);
+          alert(`Il file ${file.name} è stato caricato ma non registrato nel database.`);
+        }
+      }
+      $("photoInput").value = "";
+      await loadGallery();
+    });
+
+    checkSession();
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(error => console.error("Service worker:", error));
+      });
+    }
+  </script>
+</body>
+</html>
+'''
+
+css = r'''@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
+
+:root {
+  color-scheme: dark;
+  --bg: #111214;
+  --surface: #191a1e;
+  --surface-2: #202126;
+  --surface-3: #282a30;
+  --text: #f3f2ef;
+  --muted: #96979e;
+  --line: rgba(255,255,255,.075);
+  --accent: #d7ed9a;
+  --accent-text: #171a11;
+  --danger: #ff7777;
+  --radius-xl: 30px;
+  --radius-lg: 22px;
+  --radius-md: 16px;
+  font-family: 'DM Sans', sans-serif;
 }
-</script>
-<body>\
-\
-  <header class="navbar">\
-    <div class="logo">M<span>yGallery</span></div>\
-    <div id="accountArea" hidden>\
-      <span id="userEmail"></span>\
-      <button id="logoutBtn">Esci</button>\
-    </div>\
-  </header>\
-\
-  <!-- LOGIN -->\
-  <main id="authView" class="login-container">\
-\
-    <section class="intro">\
-      <p class="eyebrow">IL TUO ARCHIVIO PERSONALE</p>\
-      <h1>Le tue foto.<br><span>Il tuo spazio.</span></h1>\
-      <p>Un archivio fotografico privato, sempre accessibile.</p>\
-    </section>\
-\
-    <form id="loginForm" class="login-card">\
-      <h2>Benvenuto</h2>\
-      <p>Accedi al tuo archivio personale.</p>\
-\
-      <label>Email</label>\
-      <input id="email" type="email" placeholder="La tua email" required>\
-\
-      <label>Password</label>\
-      <input id="password" type="password" placeholder="La tua password" required>\
-\
-      <button type="submit" class="primary-btn">Accedi 
-\f1 \uc0\u8594 
-\f0 </button>\
-\
-      <p id="authMessage"></p>\
-    </form>\
-\
-  </main>\
-\
-  <!-- GALLERIA -->\
-  <main id="galleryView" hidden>\
-\
-    <section class="gallery-header">\
-      <div>\
-        <p class="eyebrow">IL TUO ARCHIVIO</p>\
-        <h1>La tua galleria</h1>\
-        <p id="photoCount">Le tue fotografie.</p>\
-      </div>\
-\
-      <label for="photoInput" class="primary-btn upload-label">\
-        + Aggiungi foto\
-      </label>\
-\
-      <input\
-        id="photoInput"\
-        type="file"\
-        accept="image/*"\
-        multiple\
-        hidden\
-      >\
-    </section>\
-\
-    <section class="toolbar">\
-\
-      <div class="tabs">\
-        <button class="tab active" data-filter="all">Tutte</button>\
-        <button class="tab" data-filter="favorites">
-\f2 \uc0\u9825 
-\f0  Preferiti</button>\
-      </div>\
-\
-      <div class="album-tools">\
-        <select id="albumFilter">\
-          <option value="">Tutti gli album</option>\
-        </select>\
-\
-        <button id="newAlbumBtn">+ Album</button>\
-      </div>\
-\
-    </section>\
-\
-    <p id="uploadStatus"></p>\
-\
-    <section id="emptyState" hidden>\
-      <h2>La tua galleria inizia qui</h2>\
-      <p>Carica la tua prima fotografia.</p>\
-    </section>\
-\
-    <section id="photoGrid" class="photo-grid"></section>\
-\
-  </main>\
-\
-  <!-- FINESTRA FOTO -->\
-  <dialog id="photoDialog">\
-    <button id="closePhotoBtn">\'d7</button>\
-    <img id="photoPreview" alt="Fotografia">\
-    <div class="photo-actions">\
-      <span id="photoFilename"></span>\
-      <button id="deletePhotoBtn">Elimina</button>\
-    </div>\
-  </dialog>\
-\
-  <!-- NUOVO ALBUM -->\
-  <dialog id="albumDialog">\
-    <form id="albumForm">\
-      <h2>Nuovo album</h2>\
-      <input\
-        id="albumName"\
-        type="text"\
-        placeholder="Nome album"\
-        maxlength="60"\
-        required\
-      >\
-      <button type="submit" class="primary-btn">Crea album</button>\
-      <button type="button" id="cancelAlbumBtn">Annulla</button>\
-    </form>\
-  </dialog>\
-\
-  <script>\
-    // CONFIGURAZIONE SUPABASE\
-    const SUPABASE_URL =\
-      "https://qcvjfaqgyyrdvshvzdgy.supabase.co";\
-\
-    const SUPABASE_KEY =\
-      "sb_publishable_NiwpXmBjNFCMtJ86HAGxxA_HGLYD3x8";\
-\
-    const BUCKET = "photos";\
-\
-    const db = window.supabase.createClient(\
-      SUPABASE_URL,\
-      SUPABASE_KEY\
-    );\
-\
-    let currentUser = null;\
-    let photos = [];\
-    let albums = [];\
-    let activeFilter = "all";\
-    let selectedPhoto = null;\
-\
-    const $ = id => document.getElementById(id);\
-\
-    // LOGIN\
-    $("loginForm").addEventListener("submit", async e => \{\
-      e.preventDefault();\
-\
-      $("authMessage").textContent = "Accesso in corso...";\
-\
-      const \{ data, error \} = await db.auth.signInWithPassword(\{\
-        email: $("email").value.trim(),\
-        password: $("password").value\
-      \});\
-\
-      if (error) \{\
-        $("authMessage").textContent =\
-          "Email o password non corretti.";\
-        return;\
-      \}\
-\
-      showGallery(data.user);\
-    \});\
-\
-    function showGallery(user) \{\
-      currentUser = user;\
-\
-      $("authView").hidden = true;\
-      $("galleryView").hidden = false;\
-      $("accountArea").hidden = false;\
-      $("userEmail").textContent = user.email;\
-\
-      loadGallery();\
-    \}\
-\
-    $("logoutBtn").onclick = async () => \{\
-      await db.auth.signOut();\
-      currentUser = null;\
-      $("galleryView").hidden = true;\
-      $("accountArea").hidden = true;\
-      $("authView").hidden = false;\
-    \};\
-\
-    // CONTROLLO SESSIONE\
-    async function checkSession() \{\
-      const \{ data \} = await db.auth.getSession();\
-\
-      if (data.session) \{\
-        showGallery(data.session.user);\
-      \}\
-    \}\
-\
-    // CARICAMENTO GALLERIA\
-    async function loadGallery() \{\
-      const [p, a] = await Promise.all([\
-        db.from("photos")\
-          .select("*")\
-          .order("created_at", \{ ascending: false \}),\
-\
-        db.from("albums")\
-          .select("*")\
-          .order("created_at", \{ ascending: false \})\
-      ]);\
-\
-      if (p.error || a.error) \{\
-        alert("Errore nel caricamento della galleria.");\
-        console.error(p.error, a.error);\
-        return;\
-      \}\
-\
-      photos = p.data || [];\
-      albums = a.data || [];\
-\
-      renderAlbums();\
-      renderPhotos();\
-    \}\
-\
-    // ALBUM\
-    function renderAlbums() \{\
-      const select = $("albumFilter");\
-\
-      select.innerHTML =\
-        '<option value="">Tutti gli album</option>';\
-\
-      albums.forEach(album => \{\
-        const option = document.createElement("option");\
-        option.value = album.id;\
-        option.textContent = album.name;\
-        select.appendChild(option);\
-      \});\
-    \}\
-\
-    $("newAlbumBtn").onclick = () => \{\
-      $("albumDialog").showModal();\
-    \};\
-\
-    $("cancelAlbumBtn").onclick = () => \{\
-      $("albumDialog").close();\
-    \};\
-\
-    $("albumForm").onsubmit = async e => \{\
-      e.preventDefault();\
-\
-      const name = $("albumName").value.trim();\
-\
-      if (!name) return;\
-\
-      const \{ error \} = await db.from("albums").insert(\{\
-        user_id: currentUser.id,\
-        name\
-      \});\
-\
-      if (error) \{\
-        alert("Impossibile creare l'album.");\
-        return;\
-      \}\
-\
-      $("albumName").value = "";\
-      $("albumDialog").close();\
-\
-      await loadGallery();\
-    \};\
-\
-    // VISUALIZZAZIONE FOTO\
-    async function renderPhotos() \{\
-      const grid = $("photoGrid");\
-      grid.innerHTML = "";\
-\
-      let filtered = photos.filter(photo =>\
-        activeFilter === "all" || photo.is_favorite\
-      );\
-\
-      const albumId = $("albumFilter").value;\
-\
-      if (albumId) \{\
-        filtered = filtered.filter(\
-          photo => photo.album_id === albumId\
-        );\
-      \}\
-\
-      $("photoCount").textContent =\
-        filtered.length + " fotografie";\
-\
-      $("emptyState").hidden = filtered.length !== 0;\
-\
-      for (const photo of filtered) \{\
-        const \{ data, error \} = await db.storage\
-          .from(BUCKET)\
-          .createSignedUrl(photo.storage_path, 3600);\
-\
-        if (error) continue;\
-\
-        const card = document.createElement("article");\
-        card.className = "photo-card";\
-\
-        const img = document.createElement("img");\
-        img.src = data.signedUrl;\
-        img.alt = photo.filename;\
-\
-        const favorite = document.createElement("button");\
-        favorite.className = "favorite";\
-        favorite.textContent =\
-          photo.is_favorite ? "
-\f2 \uc0\u9829 
-\f0 " : "
-\f2 \uc0\u9825 
-\f0 ";\
-\
-        favorite.onclick = async () => \{\
-          const \{ error \} = await db.from("photos")\
-            .update(\{ is_favorite: !photo.is_favorite \})\
-            .eq("id", photo.id);\
-\
-          if (!error) \{\
-            photo.is_favorite = !photo.is_favorite;\
-            renderPhotos();\
-          \}\
-        \};\
-\
-        img.onclick = () => \{\
-          selectedPhoto = photo;\
-          $("photoPreview").src = data.signedUrl;\
-          $("photoFilename").textContent = photo.filename;\
-          $("photoDialog").showModal();\
-        \};\
-\
-        card.append(img, favorite);\
-        grid.appendChild(card);\
-      \}\
-    \}\
-\
-    // CARICAMENTO FOTO\
-    $("photoInput").onchange = async e => \{\
-      const files = Array.from(e.target.files);\
-\
-      for (const file of files) \{\
-        if (!file.type.startsWith("image/")) continue;\
-\
-        $("uploadStatus").textContent =\
-          "Caricamento: " + file.name;\
-\
-        const safeName = file.name.replace(\
-          /[^a-zA-Z0-9._-]/g, "_"\
-        );\
-\
-        const path =\
-          currentUser.id + "/" +\
-          crypto.randomUUID() + "-" + safeName;\
-\
-        const \{ error: uploadError \} = await db.storage\
-          .from(BUCKET)\
-          .upload(path, file);\
-\
-        if (uploadError) \{\
-          console.error(uploadError);\
-          alert("Errore durante il caricamento.");\
-          continue;\
-        \}\
-\
-        const \{ error: insertError \} = await db\
-          .from("photos")\
-          .insert(\{\
-            user_id: currentUser.id,\
-            storage_path: path,\
-            filename: file.name,\
-            album_id: $("albumFilter").value || null\
-          \});\
-\
-        if (insertError) \{\
-          await db.storage.from(BUCKET).remove([path]);\
-          alert("Errore nel salvataggio dei dati.");\
-        \}\
-      \}\
-\
-      $("uploadStatus").textContent = "";\
-      $("photoInput").value = "";\
-\
-      await loadGallery();\
-    \};\
-\
-    // ELIMINAZIONE\
-    $("deletePhotoBtn").onclick = async () => \{\
-      if (!selectedPhoto) return;\
-\
-      if (!confirm("Eliminare definitivamente questa foto?")) \{\
-        return;\
-      \}\
-\
-      const \{ error \} = await db.storage\
-        .from(BUCKET)\
-        .remove([selectedPhoto.storage_path]);\
-\
-      if (error) \{\
-        alert("Errore durante l'eliminazione.");\
-        return;\
-      \}\
-\
-      const result = await db.from("photos")\
-        .delete()\
-        .eq("id", selectedPhoto.id);\
-\
-      if (result.error) \{\
-        alert("Errore nel database.");\
-        return;\
-      \}\
-\
-      $("photoDialog").close();\
-      selectedPhoto = null;\
-\
-      await loadGallery();\
-    \};\
-\
-    $("closePhotoBtn").onclick = () => \{\
-      $("photoDialog").close();\
-    \};\
-\
-    // FILTRI\
-    document.querySelectorAll(".tab").forEach(button => \{\
-      button.onclick = () => \{\
-        document.querySelectorAll(".tab").forEach(b =>\
-          b.classList.remove("active")\
-        );\
-\
-        button.classList.add("active");\
-        activeFilter = button.dataset.filter;\
-        renderPhotos();\
-      \};\
-    \});\
-\
-    $("albumFilter").onchange = renderPhotos;\
-\
-    checkSession();\
-  </script>\
-\
-</body>\
-</html>\
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: radial-gradient(ellipse at 50% -20%, #272a2a 0, var(--bg) 54%);
+  color: var(--text);
 }
+button, input, select { font: inherit; }
+button, label { -webkit-tap-highlight-color: transparent; }
+button { cursor: pointer; }
+[hidden] { display: none !important; }
+.app-shell { width: min(1200px, calc(100% - 64px)); margin: 0 auto; }
+.topbar {
+  height: 88px; display: flex; align-items: center; justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+.brand { display: inline-flex; align-items: center; gap: 11px; color: var(--text); text-decoration: none; font: 700 19px Manrope, sans-serif; letter-spacing: -.7px; }
+.brand-mark { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 12px; background: var(--accent); color: var(--accent-text); font: 800 23px Manrope; }
+.account-area { display: flex; align-items: center; gap: 13px; }
+.user-email { color: var(--muted); font-size: 13px; }
+.icon-button, .dialog-close {
+  border: 1px solid var(--line); background: var(--surface-2); color: var(--text);
+  width: 42px; height: 42px; border-radius: 50%; font-size: 20px;
+}
+.auth-layout { min-height: calc(100vh - 89px); display: grid; grid-template-columns: 1.15fr .85fr; align-items: center; gap: 8%; padding: 70px 5% 90px; }
+.eyebrow { color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: 2.2px; margin: 0 0 20px; }
+.auth-copy h1, .welcome-row h1 { font: 600 clamp(42px, 5vw, 66px)/1.08 Manrope, sans-serif; letter-spacing: -3.2px; margin: 0 0 22px; }
+.auth-copy h1 span { color: var(--accent); }
+.muted { color: var(--muted); }
+.lead { font-size: 16px; line-height: 1.8; max-width: 430px; }
+.auth-note { margin-top: 45px; color: #b6b7b9; font-size: 12px; display: flex; align-items: center; gap: 10px; }
+.secure-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px #d7ed9a77; }
+.login-card { background: rgba(27,28,32,.88); border: 1px solid var(--line); border-radius: var(--radius-xl); padding: 38px; box-shadow: 0 25px 80px #0005; }
+.card-symbol, .empty-icon { width: 44px; height: 44px; border-radius: 15px; display: grid; place-items: center; background: #d7ed9a18; color: var(--accent); font-size: 23px; }
+.login-card h2, .small-dialog h2 { font: 700 25px Manrope; letter-spacing: -.8px; margin: 22px 0 7px; }
+.login-card > p.muted { margin: 0 0 28px; font-size: 13px; }
+label:not(.upload-button) { display: block; font-size: 12px; color: #c9c9c8; margin: 17px 0 9px; }
+input, select { width: 100%; color: var(--text); background: #111215; border: 1px solid var(--line); border-radius: 14px; padding: 15px 16px; outline: none; transition: border .2s, box-shadow .2s; }
+input:focus, select:focus { border-color: #d7ed9a88; box-shadow: 0 0 0 3px #d7ed9a12; }
+input::placeholder { color: #696b72; }
+.primary-button { display: inline-flex; align-items: center; justify-content: center; gap: 16px; border: 0; border-radius: 15px; padding: 14px 19px; background: var(--accent); color: var(--accent-text); font-weight: 700; font-size: 13px; text-decoration: none; transition: transform .18s, filter .18s; }
+.primary-button:hover { filter: brightness(1.05); transform: translateY(-1px); }
+.primary-button span { font-size: 17px; }
+.primary-button.full { width: 100%; margin-top: 23px; min-height: 50px; }
+.message { color: #ffb1a8; min-height: 18px; font-size: 12px; margin: 14px 0 0; }
+.gallery-layout { padding: 62px 0 90px; }
+.welcome-row { display: flex; justify-content: space-between; align-items: end; gap: 24px; }
+.welcome-row .eyebrow { margin-bottom: 13px; }
+.welcome-row h1 { font-size: clamp(36px, 4vw, 49px); margin-bottom: 10px; letter-spacing: -2px; }
+.welcome-row p.muted { font-size: 13px; margin: 0; }
+.upload-button { white-space: nowrap; margin-bottom: 5px; }
+.toolbar { margin: 43px 0 26px; display: flex; justify-content: space-between; align-items: center; gap: 20px; border-bottom: 1px solid var(--line); padding-bottom: 18px; }
+.tabs, .album-actions { display: flex; align-items: center; gap: 9px; }
+.tab, .soft-button { border: 1px solid transparent; background: transparent; color: var(--muted); border-radius: 30px; padding: 10px 16px; font-size: 12px; }
+.tab.active { color: var(--text); background: var(--surface-2); border-color: var(--line); }
+.soft-button { color: var(--text); background: var(--surface-2); border-color: var(--line); white-space: nowrap; }
+.album-actions select { width: auto; min-width: 155px; padding: 11px 35px 11px 14px; font-size: 12px; border-radius: 30px; }
+.upload-status { min-height: 18px; color: var(--muted); font-size: 12px; }
+.media-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+.media-card { position: relative; min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 21px; padding: 8px; overflow: hidden; transition: transform .2s, border-color .2s; }
+.media-card:hover { transform: translateY(-3px); border-color: #ffffff24; }
+.media-open { display: block; position: relative; width: 100%; aspect-ratio: 1 / 1; padding: 0; border: 0; border-radius: 15px; overflow: hidden; background: #24252a; }
+.media-preview { display: block; width: 100%; height: 100%; object-fit: cover; }
+.play-badge { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); width: 44px; height: 44px; display: grid; place-items: center; padding-left: 3px; border-radius: 50%; background: #111214bb; color: white; border: 1px solid #ffffff55; backdrop-filter: blur(8px); }
+.favorite-button { position: absolute; top: 15px; right: 15px; width: 34px; height: 34px; border: 1px solid #ffffff24; border-radius: 50%; background: #111214b8; color: white; font-size: 18px; backdrop-filter: blur(8px); }
+.favorite-button.selected { color: #ff8e9b; }
+.media-caption { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 12px 6px 7px; }
+.media-caption span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: #d9d9d7; }
+.media-caption small { color: #777980; font-size: 9px; letter-spacing: 1px; }
+.empty-state { text-align: center; padding: 90px 20px; border: 1px dashed #ffffff20; border-radius: var(--radius-xl); }
+.empty-icon { margin: 0 auto 18px; }
+.empty-state h2 { font: 600 22px Manrope; }
+.empty-state p { font-size: 13px; }
+.viewer-dialog, .small-dialog { color: var(--text); background: #1a1b1f; border: 1px solid var(--line); border-radius: 25px; padding: 18px; box-shadow: 0 30px 100px #000a; max-width: min(900px, calc(100vw - 28px)); }
+.viewer-dialog::backdrop, .small-dialog::backdrop { background: #050506c9; backdrop-filter: blur(8px); }
+.viewer-dialog { width: min(900px, calc(100vw - 28px)); }
+.dialog-close { display: block; margin-left: auto; margin-bottom: 8px; font-size: 25px; line-height: 1; }
+.viewer-content { display: grid; place-items: center; min-height: 180px; }
+.viewer-media { max-width: 100%; max-height: 70vh; object-fit: contain; border-radius: 14px; }
+.viewer-footer { display: flex; align-items: center; justify-content: space-between; gap: 15px; padding: 15px 3px 2px; }
+.viewer-filename { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.danger-button { border: 1px solid #ff777744; border-radius: 30px; background: #ff777714; color: var(--danger); padding: 10px 16px; font-size: 12px; }
+.small-dialog { width: min(420px, calc(100vw - 28px)); padding: 30px; }
+.small-dialog form { position: relative; }
+.small-dialog .dialog-close { position: absolute; top: -15px; right: -15px; margin: 0; }
+.small-dialog h2 { margin: 0 0 20px; }
+.small-dialog .eyebrow { margin-bottom: 10px; }
+@media (max-width: 850px) {
+  .app-shell { width: min(100% - 36px, 680px); }
+  .auth-layout { grid-template-columns: 1fr; gap: 35px; padding: 55px 0; }
+  .auth-copy h1 { font-size: 48px; }
+  .auth-note { margin-top: 22px; }
+  .login-card { max-width: 520px; width: 100%; }
+  .media-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; }
+}
+@media (max-width: 560px) {
+  .app-shell { width: calc(100% - 28px); }
+  .topbar { height: 70px; }
+  .user-email { max-width: 145px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
+  .auth-layout { min-height: calc(100vh - 70px); padding: 43px 0; }
+  .auth-copy h1 { font-size: 42px; letter-spacing: -2px; }
+  .lead { font-size: 14px; }
+  .login-card { padding: 27px 22px; border-radius: 24px; }
+  .gallery-layout { padding: 42px 0 65px; }
+  .welcome-row { align-items: start; flex-direction: column; }
+  .welcome-row h1 { font-size: 38px; }
+  .upload-button { width: 100%; }
+  .toolbar { align-items: stretch; flex-direction: column; margin-top: 30px; gap: 13px; }
+  .album-actions { width: 100%; }
+  .album-actions select { flex: 1; min-width: 0; }
+  .soft-button { padding-inline: 12px; }
+  .media-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .media-card { border-radius: 17px; padding: 6px; }
+  .media-open { border-radius: 12px; }
+  .favorite-button { top: 11px; right: 11px; width: 31px; height: 31px; }
+  .media-caption { padding: 10px 4px 5px; }
+}
+'''
+
+(out / "index.html").write_text(html, encoding="utf-8")
+(out / "style.css").write_text(css, encoding="utf-8")
+
+# Include a copy of the user's existing PWA support files only if they are available in the mounted uploads.
+# The requested update replaces index.html and style.css; manifest.json and sw.js remain unchanged in their project.
+zip_path = Path("/mnt/data/MyGallery-aggiornata.zip")
+with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as z:
+    z.write(out / "index.html", "index.html")
+    z.write(out / "style.css", "style.css")
+
+print("Creati:", out / "index.html", out / "style.css", zip_path)
